@@ -1,5 +1,6 @@
 #include "Image.h"
 #include "drawingModule.h"
+#include "ImageProcessing.h"
 
 #include <algorithm>
 #include <iostream>
@@ -21,6 +22,9 @@ void printHelp() {
               << "  line <x1> <y1> <x2> <y2> <value>\n"
               << "  rect <x> <y> <w> <h> <value>\n"
               << "  circle <x> <y> <radius> <value>\n"
+              << "  conv <source_path> <destination_path> <kernel>\n"
+              << "  gamma <gamma>\n"
+              << "  brightness_contrast <alpha> <beta>\n"
               << "  exit\n";
 }
 
@@ -75,6 +79,31 @@ void displayAscii(const Image &img, unsigned int maxW, unsigned int maxH) {
 } // namespace
 
 int main() {
+    std::vector<std::vector<float>> identityKernel = {
+        {0, 0, 0},
+        {0, 1, 0},
+        {0, 0, 0}
+    };
+    std::vector<std::vector<float>> meanBlurKernel = {
+        {1, 1, 1},
+        {1, 1, 1},
+        {1, 1, 1}
+    };
+    std::vector<std::vector<float>> gaussianBlurKernel = {
+        {1, 2, 1},
+        {2, 4, 2},
+        {1, 2, 1}
+    };
+    std::vector<std::vector<float>> horizontalSobelKernel = {
+        {1, 2, 1},
+        {0, 0, 0},
+        {-1, -2, -1}
+    };
+    std::vector<std::vector<float>> verticalSobelKernel = {
+        {-1, 0, 1},
+        {-2, 0, 2},
+        {-1, 0, 1}
+    };
     Image current;
     std::string line;
 
@@ -200,6 +229,70 @@ int main() {
             drawingModule drawer(current);
             drawer.drawCircle(Point(x, y), static_cast<unsigned int>(r),
                               static_cast<unsigned char>(std::clamp(value, 0, 255)));
+        } else if (cmd == "conv") {
+            std::string path_src, path_dst, kernel;
+            if (!(iss >> path_src >> path_dst >> kernel)) {
+                std::cout << "Usage: conv <path_src> <path_dst> <kernel>\n";
+                continue;
+            }
+            Image src, dst;
+            if (!src.load(path_src)) {
+                std::cout << "Failed to load source image.\n";
+                continue;
+            }
+            if (!dst.load(path_dst)) {
+                std::cout << "Failed to load destination image.\n";
+                continue;
+            }
+            if (src.isEmpty() || dst.isEmpty()) {
+                std::cout << "No image loaded.\n";
+                continue;
+            }
+            if (kernel == "identity") {
+                ImageConvolution conv(identityKernel, identityScale);
+                conv.process(src, dst);
+            }
+            if (kernel == "meanBlur") {
+                ImageConvolution conv(meanBlurKernel, meanBlurScale);
+                conv.process(src, dst);
+            }
+            if (kernel == "gaussianBlur") {
+                ImageConvolution conv(gaussianBlurKernel, gaussianBlurScale);
+                conv.process(src, dst);
+            }
+            if (kernel == "sobel_horizontal") {
+                ImageConvolution conv(horizontalSobelKernel, identityScale);
+                conv.process(src, dst);
+            }
+            if (kernel == "sobel_vertical") {
+                ImageConvolution conv(verticalSobelKernel, identityScale);
+                conv.process(src, dst);
+            }
+            dst.save(path_dst);
+        } else if (cmd == "gamma") {
+            float gamma;
+            if (!(iss >> gamma)) {
+                std::cout << "Usage: gamma <gamma>\n";
+                continue;
+            }
+            if (current.isEmpty()) {
+                std::cout << "No image loaded.\n";
+                continue;
+            }
+            GammaCorrection gammaCorrection(gamma);
+            gammaCorrection.process(current, current);
+        } else if (cmd == "brightness_contrast") {
+            float alpha, beta;
+            if (!(iss >> alpha >> beta)) {
+                std::cout << "Usage: brightness_contrast <alpha> <beta>\n";
+                continue;
+            }
+            if (current.isEmpty()) {
+                std::cout << "No image loaded.\n";
+                continue;
+            }
+            BrightnessContrast bc(alpha, beta);
+            bc.process(current, current);
         } else {
             std::cout << "Unknown command. Type 'help'.\n";
         }
